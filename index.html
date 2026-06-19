@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>Latent Surveillance Map · Urban Surveillance Bureau</title>
+
+<!-- ── SEO / social ─────────────────────────────────────────────────── -->
+<meta name="description" content="A live cartography of the cellular infrastructure that surrounds us — every base station, transmitter and antenna, rendered as a heat map from OpenCellID. Part of the Urban Surveillance Bureau / Hide & Seek." />
+<meta name="author" content="Urban Surveillance Bureau" />
+<meta name="theme-color" content="#0a0a0a" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Latent Surveillance Map" />
+<meta property="og:description" content="The infrastructure of digital extraction, made visible. Cellular base stations as a heat map. Data: OpenCellID." />
+<meta property="og:site_name" content="Urban Surveillance Bureau" />
+<meta name="twitter:card" content="summary_large_image" />
+
+<!-- favicon — a transmitter crosshair -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0a'/%3E%3Cg fill='none' stroke='%23ff3b2f' stroke-width='1.4'%3E%3Ccircle cx='16' cy='16' r='3'/%3E%3Ccircle cx='16' cy='16' r='8' opacity='.6'/%3E%3Ccircle cx='16' cy='16' r='13' opacity='.3'/%3E%3C/g%3E%3C/svg%3E" />
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<!-- type -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+
+<!-- ════════════ MARQUEE TICKER ════════════ -->
+<header id="ticker" aria-hidden="true">
+  <div class="ticker-track" id="tickerTrack"></div>
+</header>
+
+<!-- ════════════ MAP ════════════ -->
+<div id="map"></div>
+
+<!-- ════════════ HUD OVERLAY ════════════ -->
+<div id="hud">
+
+  <span class="bracket tl"></span>
+  <span class="bracket tr"></span>
+  <span class="bracket bl"></span>
+  <span class="bracket br"></span>
+
+  <div id="scanline"></div>
+  <div id="crosshair">
+    <span class="ch-v"></span><span class="ch-h"></span>
+    <span class="ch-tick" data-c="N"></span>
+  </div>
+
+  <!-- masthead + nav -->
+  <div id="masthead" class="panel">
+    <div class="kicker"><span class="rec"></span>URBAN SURVEILLANCE BUREAU</div>
+    <h1 class="title">LATENT<br>SURVEILLANCE<br>MAP</h1>
+    <div class="sub">CELLULAR BASE-STATION CARTOGRAPHY · SOURCE: OPENCELLID</div>
+    <nav id="nav">
+      <a href="#" data-act="about">ABOUT</a>
+      <a href="#" class="on" data-act="map">LATENT SURVEILLANCE MAP</a>
+      <a href="https://urban-surveillance.com" target="_blank" rel="noopener">LINK STACK</a>
+      <a href="https://urban-surveillance.com" target="_blank" rel="noopener">NEW URBAN IMAGINARY</a>
+    </nav>
+  </div>
+
+  <!-- live readout -->
+  <div id="readout" class="panel">
+    <div class="ro-head">SECTOR READOUT</div>
+    <div class="ro-row"><span class="k">LAT</span><span class="v" id="roLat">—</span></div>
+    <div class="ro-row"><span class="k">LON</span><span class="v" id="roLon">—</span></div>
+    <div class="ro-row"><span class="k">ZOOM</span><span class="v" id="roZoom">—</span></div>
+    <div class="ro-rule"></div>
+    <div class="ro-row big"><span class="k">TRANSMITTERS</span><span class="v" id="roCount">0</span></div>
+    <div class="ro-row"><span class="k">IN&nbsp;SECTOR</span><span class="v" id="roView">0</span></div>
+    <div class="ro-rule"></div>
+    <div id="radioBars"></div>
+    <div class="ro-rule"></div>
+    <div class="ro-row"><span class="k">QUOTA</span><span class="v" id="roQuota">0 / 1000</span></div>
+    <div class="quota-bar"><i id="quotaFill"></i></div>
+    <div class="ro-note" id="roNote">OPENCELLID · FREE TIER · CELL-CREDITS / 24H</div>
+  </div>
+
+  <!-- control deck -->
+  <div id="controls" class="panel">
+    <form id="searchForm" autocomplete="off">
+      <input id="searchInput" type="text" placeholder="LOCATE CITY / ADDRESS ▸" spellcheck="false" />
+    </form>
+    <div class="ctl-row">
+      <button class="btn" id="scanBtn" title="Fetch transmitters in the current view">▣ SCAN SECTOR</button>
+      <button class="btn ghost" id="autoBtn" data-on="1" title="Auto-scan when the map moves">AUTO ▰</button>
+    </div>
+    <div class="ctl-row">
+      <button class="btn ghost" id="heatBtn" data-on="1">HEAT</button>
+      <button class="btn ghost" id="dotBtn" data-on="1">NODES</button>
+      <button class="btn ghost" id="depthBtn" title="Max pages fetched per scan (50 cells each)">DEPTH ×4</button>
+    </div>
+    <details id="keyWrap">
+      <summary>ACCESS KEY <span id="keyState" class="key-state">— NOT SET</span></summary>
+      <input id="keyInput" type="password" placeholder="OPENCELLID API KEY" spellcheck="false" />
+      <div class="ctl-row">
+        <button class="btn" id="keySave">AUTHORISE</button>
+        <button class="btn ghost" id="keyClear">CLEAR</button>
+      </div>
+      <p class="hint">No key? Register free at <a href="https://opencellid.org/register.php" target="_blank" rel="noopener">opencellid.org</a>. Stored only in this browser.</p>
+    </details>
+  </div>
+
+  <!-- status line -->
+  <div id="status" class="panel">
+    <span id="statusDot" class="s-dot"></span>
+    <span id="statusMsg">STANDBY</span>
+  </div>
+
+  <!-- colophon -->
+  <div id="colophon">
+    <div>URBAN SURVEILLANCE BUREAU — A SEQUENCE OF WORK IN PROGRESS</div>
+    <div>DATA · <b>OPENCELLID</b> &nbsp;|&nbsp; BASE · <b>CARTO / OPENSTREETMAP</b></div>
+  </div>
+</div>
+
+<!-- ════════════ ABOUT PANEL ════════════ -->
+<aside id="about" aria-hidden="true">
+  <button id="aboutClose" aria-label="close">✕</button>
+  <div class="about-inner">
+    <div class="kicker">URBAN SURVEILLANCE BUREAU</div>
+    <h2>Latent Surveillance Map</h2>
+    <p class="lede">The Bureau makes visible the infrastructures of digital extraction concealed within the topography of the city. This map renders one of them — the cellular network. Every dot is a base station: an antenna that knows, at minimum, that you are near.</p>
+    <p>Most of the world's human population lives in cities now; we live in cities as commodities. In the digitalised city, citizens are commodified in turn, becoming the “privileged instrument” of capital by using “smart” tools and allowing data extraction. The phone in your pocket is in constant, silent conversation with the transmitters mapped here.</p>
+    <p><b>Hide &amp; Seek</b> is a project — supported by the Forecast Platform in the category <i>Dissecting Technocapitalism</i>, with mentorship led by Evgeny Morozov — which looks at mapping technologies, digital image production and data-collection processes to understand how surveillance systems and data-driven structures influence place-making, heritisation and memory-building. It asks how technology will shape the virtual imaginaries of future cities, and what kind of resistance could emerge to counter them.</p>
+    <p class="cred">Developed by Yelta Köm with the support of Forecast Platform and mentorship of Evgeny Morozov. Thanks to Joana Moll, PostRational, and the Forecast team. Data sources &amp; applications: OpenCellID, Google Street View, RunwayML, StyleGAN.</p>
+    <p class="cred">The map reads OpenCellID's open database of cell towers. Coverage is crowd-sourced and incomplete by design — absence here is not absence in the world. Share links on urban data sovereignty: <a href="mailto:contact@urban-surveillance.com">contact@urban-surveillance.com</a></p>
+  </div>
+</aside>
+
+<!-- ════════════ SCRIPTS ════════════ -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

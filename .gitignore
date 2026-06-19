@@ -1,0 +1,16 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Claude Code local
+.claude/settings.local.json
+
+# Baked datasets can be large — keep the folder, ignore big exports.
+# Comment these out if you WANT to commit a city dataset for GitHub Pages.
+data/*.json
+data/*.csv
+data/*.csv.gz
+!data/.gitkeep
